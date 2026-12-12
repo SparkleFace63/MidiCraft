@@ -76,3 +76,6 @@ The jar ends up in `build/libs/`.
 
 ## License
 [MIT](LICENSE) © SparkleFace63
+
+## Credits
+Built by SparkleFace63 with help from Claude (Anthropic's AI).
