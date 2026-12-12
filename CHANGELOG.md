@@ -18,6 +18,7 @@
 - New `/midi admin reimport <song>|all`: rebuilds songs from their stored original `.mid`, to get the drum and name fixes on songs imported before 1.1.0. Keeps likes, plays, playlists and IDs; resets track edits. Skips songs that only have a rebuilt copy.
 - Song lengths are stored in the database, so the mod's browser shows every song's length right away (existing songs are filled in on first start).
 - The mod is told how far into a song playback is, instead of the server's clock time, so players whose PC clock differs from the server's no longer start mid-song or out of sync.
+- Each instrument is fitted into its own note-block range on import. Bass and didgeridoo were placed two octaves too low and bells, chimes and xylophone two octaves too high, because every instrument was treated as a harp. Re-import older songs to fix them.
 - New admin actions for the mod: rename, set author, sustained toggle, broadcast radius.
 - Removed the unused `midicraft.edit` permission and old dead code.
 - Jar is about 160 KB (was 13.7 MB): Paper downloads the SQLite driver at startup.

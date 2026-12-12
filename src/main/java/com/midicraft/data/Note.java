@@ -3,12 +3,12 @@ package com.midicraft.data;
 /**
  * A single note event inside a Track.
  *
- * <p>Minecraft note blocks cover exactly 25 semitones:
- * pitch index 0 = F#3, 12 = F#4 (A440 reference), 24 = F#5.
+ * <p>Minecraft note blocks cover exactly 25 semitones, pitch index 0-24. Where that sits depends on
+ * the instrument (see McInstrument.lowestMidiNote): F#3-F#5 for the harp, two octaves lower for bass.
  *
  * <p>MIDI note → MC pitch conversion:
  * <ul>
- *   <li>F#3 = MIDI 54, F#5 = MIDI 78</li>
+ *   <li>pitch = MIDI note - instrument's lowest note</li>
  *   <li>Notes outside that range are octave-shifted into it.</li>
  * </ul>
  */

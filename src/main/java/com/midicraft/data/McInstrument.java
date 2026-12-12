@@ -126,6 +126,20 @@ public enum McInstrument {
         };
     }
 
+    /**
+     * Lowest MIDI note this instrument's note block plays (pitch 0); its range is two octaves up from
+     * here. Minecraft records the instruments in different octaves, e.g. bass two below the harp.
+     */
+    public int lowestMidiNote() {
+        return switch (this) {
+            case BASS, DIDGERIDOO       -> 30; // F#1
+            case GUITAR                 -> 42; // F#2
+            case FLUTE, COW_BELL        -> 66; // F#4
+            case BELL, CHIME, XYLOPHONE -> 78; // F#5
+            default                     -> 54; // F#3: harp, iron xylophone, bit, banjo, pling
+        };
+    }
+
     /** Track name for each drum sound when a drum part is split on import. */
     public static String drumTrackName(McInstrument drum) {
         return switch (drum) {
