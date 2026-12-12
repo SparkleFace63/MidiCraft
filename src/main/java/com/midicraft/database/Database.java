@@ -818,13 +818,6 @@ public class Database {
         return null;
     }
 
-    public boolean deleteSubmission(UUID id) {
-        try (PreparedStatement ps = connection.prepareStatement("DELETE FROM submissions WHERE id=?")) {
-            ps.setString(1, id.toString()); return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, "Failed to delete submission", e); return false;
-        }
-    }
 
     public List<Submission> getPendingSubmissions() {
         List<Submission> list = new ArrayList<>();
@@ -888,12 +881,6 @@ public class Database {
         else task.run(); // fallback during startup/shutdown
     }
 
-    /** Submit work to DB executor and return a future result. */
-    public <T> Future<T> submitDbFuture(java.util.concurrent.Callable<T> task) {
-        if (dbExecutor != null && !dbExecutor.isShutdown()) return dbExecutor.submit(task);
-        try { T r = task.call(); return CompletableFuture.completedFuture(r); }
-        catch (Exception e) { return CompletableFuture.failedFuture(e); }
-    }
 
     @FunctionalInterface private interface Binder { void bind(PreparedStatement ps) throws SQLException; }
 

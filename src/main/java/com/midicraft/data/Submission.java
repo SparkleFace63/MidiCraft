@@ -57,5 +57,4 @@ public class Submission {
 
     public void setStatus(Status s)        { this.status     = s; }
     public void setReviewedBy(UUID uuid)   { this.reviewedBy = uuid; }
-    public void setReviewNote(String note) { this.reviewNote = note; }
 }

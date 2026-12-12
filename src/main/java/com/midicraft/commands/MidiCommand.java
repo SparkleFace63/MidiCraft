@@ -627,8 +627,12 @@ public class MidiCommand implements TabExecutor {
     private void cmdSuggest(Player p, String[] args) {
         List<String> tokens = ArgParser.parse(args, 1);
         if (tokens.size() < 2) {
-            usage(p, "/midi suggest <url> <song name>");
-            p.sendMessage(Component.text("§8Optionally add a display author: §f/midi suggest §7<url> §7<song name> §7<author name>", NamedTextColor.DARK_GRAY));
+            usage(p, "/midi suggest <url> <song name> [author]");
+            p.sendMessage(Component.text("The link must download the .mid file directly (not a web page"
+                + " showing it). Google Drive share links work. Put names with spaces in \"quotes\".",
+                NamedTextColor.GRAY));
+            p.sendMessage(Component.text("Need help? Ask SparkleFace63, or search \"google drive how to get"
+                + " download link\" and use that link.", NamedTextColor.DARK_GRAY));
             return;
         }
 
@@ -643,6 +647,8 @@ public class MidiCommand implements TabExecutor {
         if (plugin.getDatabase().hasPendingSubmission(p.getUniqueId(), songName)) {
             err(p,"You already have a pending submission named §f\"" + songName + "\"§c."); return;
         }
+        String limitMsg = plugin.songLimitMessage(p);
+        if (limitMsg != null) { err(p, limitMsg); return; }
 
         // Apply config limits before download
         MidiImporter.MAX_TRACKS         = plugin.getConfig().getInt("midi-max-tracks", 32);
@@ -659,13 +665,7 @@ public class MidiCommand implements TabExecutor {
                     normalizedUrl = "https://drive.google.com/uc?export=download&id=" + fileId;
                 }
 
-                java.net.URI uri = java.net.URI.create(normalizedUrl);
-                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) uri.toURL().openConnection();
-                conn.setConnectTimeout(10_000);
-                conn.setReadTimeout(30_000);
-                conn.setInstanceFollowRedirects(true);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0");
-                conn.connect();
+                java.net.HttpURLConnection conn = com.midicraft.util.SafeDownload.open(normalizedUrl);
 
                 int code = conn.getResponseCode();
                 if (code < 200 || code >= 300) {

@@ -5,7 +5,8 @@ public final class ModProtocol {
     private ModProtocol() {}
 
     public static final String CHANNEL        = "midicraft:main";
-    public static final byte   SERVER_VERSION = 1;
+    /** Bump whenever a packet is added, removed or changed. The mod must send the same number. */
+    public static final byte   PROTOCOL_VERSION = 2;
 
     // Client → Server
     public static final byte C_HANDSHAKE               = 0x01;
@@ -45,6 +46,11 @@ public final class ModProtocol {
     public static final byte C_ADMIN_REJECT_SF         = 0x23;
     public static final byte C_SET_PLAYLIST_BLOCK      = 0x24;
     public static final byte C_PLAYLIST_CREATE         = 0x25; // admin: reject a pending soundfont
+    public static final byte C_ADMIN_RENAME_SONG       = 0x26; // admin: rename a song
+    public static final byte C_ADMIN_SET_AUTHOR        = 0x27; // admin: change who a song is credited to
+    public static final byte C_ADMIN_TOGGLE_SUSTAINED  = 0x28; // admin: toggle sustained notes server-wide
+    public static final byte C_ADMIN_SET_RADIUS        = 0x29; // admin: set the broadcast radius
+    public static final byte C_ADMIN_GET_SETTINGS      = 0x2A; // admin: ask for current settings
 
     // Server → Client
     public static final byte S_HANDSHAKE_ACK       = 0x01;
@@ -67,6 +73,7 @@ public final class ModProtocol {
     public static final byte S_LIVE_NOTE           = 0x12;
     public static final byte S_ADMIN_PENDING_SF    = 0x13; // list of soundfonts awaiting approval
     public static final byte S_SF_REJECTED         = 0x14; // tell uploader's client their soundfont was rejected
+    public static final byte S_ADMIN_SETTINGS      = 0x15; // admin: sustained on/off, broadcast radius, max radius
 
     // ACTION byte values
     public static final byte ACTION_LIKE   = 0x01;

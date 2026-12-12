@@ -81,7 +81,6 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
     }
 
     public boolean hasMod(UUID uuid)       { return modPlayers.contains(uuid); }
-    public Set<UUID> getModPlayers()       { return Collections.unmodifiableSet(modPlayers); }
 
     /** Returns the song a mod player is playing client-side, or null if none. */
     public Song getClientActiveSong(UUID uuid) { return clientActiveSong.get(uuid); }
@@ -109,6 +108,7 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
         modPlayers.remove(uuid);
         clientActiveSong.remove(uuid);
         clientStartTime.remove(uuid);
+        uploadSessions.values().removeIf(s -> s.playerUuid.equals(uuid));
     }
 
     @EventHandler
@@ -136,6 +136,8 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(message));
         try {
             byte type = in.readByte();
+            // Until a client has completed a matching handshake, ignore everything else it sends.
+            if (type != ModProtocol.C_HANDSHAKE && !modPlayers.contains(player.getUniqueId())) return;
             switch (type) {
                 case ModProtocol.C_HANDSHAKE         -> handleHandshake(player, in);
                 case ModProtocol.C_REQUEST_SONG      -> handleRequestSong(player, in);
@@ -173,6 +175,11 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
                 case ModProtocol.C_LIVE_NOTE              -> handleLiveNote(player, in);
                 case ModProtocol.C_SUBMIT_CHUNK          -> handleSubmitChunk(player, in);
                 case ModProtocol.C_PLAY_PLAYLIST         -> handlePlayPlaylist(player, in);
+                case ModProtocol.C_ADMIN_RENAME_SONG      -> handleAdminRenameSong(player, in);
+                case ModProtocol.C_ADMIN_SET_AUTHOR       -> handleAdminSetAuthor(player, in);
+                case ModProtocol.C_ADMIN_TOGGLE_SUSTAINED -> handleAdminToggleSustained(player);
+                case ModProtocol.C_ADMIN_SET_RADIUS       -> handleAdminSetRadius(player, in);
+                case ModProtocol.C_ADMIN_GET_SETTINGS     -> handleAdminGetSettings(player);
                 default -> plugin.getLogger().warning(
                     "Unknown packet 0x" + String.format("%02X", type)
                     + " from " + player.getName());
@@ -187,16 +194,27 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
 
     private void handleHandshake(Player player, DataInputStream in) throws IOException {
         byte modVersion = in.readByte();
+        if (modVersion != ModProtocol.PROTOCOL_VERSION) {
+            // Different protocol: don't talk to this client at all, so neither side gets confused.
+            // The player still hears music the vanilla way (note blocks).
+            modPlayers.remove(player.getUniqueId());
+            plugin.getLogger().info(player.getName() + " has MidiCraft mod protocol v" + modVersion
+                + " but the server uses v" + ModProtocol.PROTOCOL_VERSION + "; mod features disabled for them.");
+            String which = modVersion < ModProtocol.PROTOCOL_VERSION ? "older" : "newer";
+            player.sendMessage(net.kyori.adventure.text.Component.text(
+                "[MidiCraft] Your MidiCraft mod is " + which + " than this server's plugin, so mod features"
+                + " are turned off (you'll hear note blocks instead). Install the matching mod version"
+                + " to get them back.", net.kyori.adventure.text.format.NamedTextColor.GOLD));
+            return;
+        }
         modPlayers.add(player.getUniqueId());
         plugin.getLogger().fine("MidiCraft mod handshake: " + player.getName()
-            + " (mod v" + modVersion + ")");
+            + " (protocol v" + modVersion + ")");
 
         boolean canCompose = player.hasPermission("midicraft.compose")
                           || player.hasPermission("midicraft.admin");
-        boolean canEdit    = player.hasPermission("midicraft.edit")
-                          || player.hasPermission("midicraft.admin");
         boolean canAdmin   = player.hasPermission("midicraft.admin");
-        sendHandshakeAck(player, canCompose, canEdit, canAdmin);
+        sendHandshakeAck(player, canCompose, canAdmin);
     }
 
     private void handleRequestSong(Player player, DataInputStream in) throws IOException {
@@ -339,11 +357,22 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
         int totalBytes = in.readInt();
         int totalChunks = in.readInt();
 
-        if (totalBytes > 10 * 1024 * 1024) { sendError(player, "File too large."); return; }
+        int maxMb    = plugin.getConfig().getInt("max-submission-size-mb", 5);
+        int maxBytes = maxMb * 1024 * 1024;
+        if (totalBytes <= 0 || totalBytes > maxBytes) {
+            sendSubmitAck(player, false, "File too large (max " + maxMb + " MB)."); return;
+        }
+        // Each chunk is at most 28,000 bytes, so anything far beyond this is a broken or hostile client.
+        int maxChunks = totalBytes / 1024 + 2;
+        if (totalChunks <= 0 || totalChunks > maxChunks) {
+            sendSubmitAck(player, false, "Upload failed (bad chunk count)."); return;
+        }
         if (!player.hasPermission("midicraft.suggest") && !player.hasPermission("midicraft.compose")
                 && !player.hasPermission("midicraft.admin")) {
             sendError(player, "You don't have permission to submit songs."); return;
         }
+        // One upload at a time per player, so abandoned uploads can't pile up in memory.
+        uploadSessions.values().removeIf(s -> s.playerUuid.equals(player.getUniqueId()));
 
         uploadSessions.put(sessionId, new UploadSession(
             player.getUniqueId(), name, author, totalBytes, totalChunks));
@@ -361,7 +390,7 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
         UploadSession session = uploadSessions.get(sessionId);
         if (session == null || !session.playerUuid.equals(player.getUniqueId())) return;
 
-        if (chunkIndex >= 0 && chunkIndex < session.totalChunks) {
+        if (chunkIndex >= 0 && chunkIndex < session.totalChunks && session.chunks[chunkIndex] == null) {
             session.chunks[chunkIndex] = data;
             session.received++;
         }
@@ -592,6 +621,74 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
         });
     }
 
+    // ── Admin: rename, credit, sustained, radius (same as the /midi admin commands) ──
+
+    private void handleAdminRenameSong(Player player, DataInputStream in) throws java.io.IOException {
+        try { requireAdmin(player); } catch (SecurityException e) { sendError(player, e.getMessage()); return; }
+        UUID songId = new UUID(in.readLong(), in.readLong());
+        String newName = readUtf(in).trim();
+        if (newName.isEmpty() || newName.length() > 48) {
+            sendAdminAck(player, false, "Name must be 1-48 characters."); return;
+        }
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            Song full = plugin.getDatabase().loadSong(songId);
+            boolean ok = full != null;
+            if (ok) { full.setName(newName); plugin.getDatabase().saveSong(full); }
+            plugin.getServer().getScheduler().runTask(plugin, () ->
+                sendAdminAck(player, ok, ok ? "Renamed to " + newName : "Song not found."));
+        });
+    }
+
+    private void handleAdminSetAuthor(Player player, DataInputStream in) throws java.io.IOException {
+        try { requireAdmin(player); } catch (SecurityException e) { sendError(player, e.getMessage()); return; }
+        UUID songId = new UUID(in.readLong(), in.readLong());
+        String author = readUtf(in).trim();
+        if (author.isEmpty() || author.length() > 48) {
+            sendAdminAck(player, false, "Author must be 1-48 characters."); return;
+        }
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            boolean ok = plugin.getDatabase().setSongAuthor(songId, author);
+            plugin.getServer().getScheduler().runTask(plugin, () ->
+                sendAdminAck(player, ok, ok ? "Credited to " + author : "Failed to update author."));
+        });
+    }
+
+    private void handleAdminToggleSustained(Player player) {
+        try { requireAdmin(player); } catch (SecurityException e) { sendError(player, e.getMessage()); return; }
+        boolean now = plugin.getPlaybackEngine().toggleSustained();
+        sendAdminAck(player, true, "Sustained notes " + (now ? "ON" : "OFF"));
+        sendAdminSettings(player);
+    }
+
+    private void handleAdminSetRadius(Player player, DataInputStream in) throws java.io.IOException {
+        try { requireAdmin(player); } catch (SecurityException e) { sendError(player, e.getMessage()); return; }
+        int requested = in.readInt();
+        int max = plugin.getConfig().getInt("max-broadcast-radius", 64);
+        if (requested <= 0) { sendAdminAck(player, false, "Radius must be greater than 0."); return; }
+        int radius = Math.min(requested, max);
+        plugin.getPlaybackEngine().setBroadcastRadius(radius);
+        sendAdminAck(player, true, "Broadcast radius set to " + radius + " blocks"
+            + (requested > max ? " (the maximum)" : ""));
+        sendAdminSettings(player);
+    }
+
+    private void handleAdminGetSettings(Player player) {
+        try { requireAdmin(player); } catch (SecurityException e) { sendError(player, e.getMessage()); return; }
+        sendAdminSettings(player);
+    }
+
+    private void sendAdminSettings(Player player) {
+        try {
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            java.io.DataOutputStream out = new java.io.DataOutputStream(baos);
+            out.writeByte(ModProtocol.S_ADMIN_SETTINGS);
+            out.writeBoolean(plugin.getPlaybackEngine().isSustainedMode());
+            out.writeInt((int) plugin.getPlaybackEngine().getBroadcastRadius());
+            out.writeInt(plugin.getConfig().getInt("max-broadcast-radius", 64));
+            player.sendPluginMessage(plugin, ModProtocol.CHANNEL, baos.toByteArray());
+        } catch (java.io.IOException ignored) {}
+    }
+
     private void sendAdminAck(Player player, boolean success, String message) {
         try {
             java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
@@ -757,6 +854,12 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
         final byte[] finalData = data;
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
+                String limitMsg = plugin.songLimitMessage(player);
+                if (limitMsg != null) {
+                    plugin.getServer().getScheduler().runTask(plugin, () ->
+                        sendSubmitAck(player, false, limitMsg));
+                    return;
+                }
                 if (plugin.getDatabase().hasPendingSubmission(player.getUniqueId(), name)) {
                     plugin.getServer().getScheduler().runTask(plugin, () ->
                         sendSubmitAck(player, false,
@@ -904,14 +1007,13 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
 
     // ── Outgoing packets ──────────────────────────────────────────────────────
 
-    public void sendHandshakeAck(Player player, boolean canCompose, boolean canEdit, boolean canAdmin) {
+    public void sendHandshakeAck(Player player, boolean canCompose, boolean canAdmin) {
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             DataOutputStream out = new DataOutputStream(baos);
             out.writeByte(ModProtocol.S_HANDSHAKE_ACK);
-            out.writeByte(ModProtocol.SERVER_VERSION);
+            out.writeByte(ModProtocol.PROTOCOL_VERSION);
             out.writeBoolean(canCompose);
-            out.writeBoolean(canEdit);
             out.writeBoolean(canAdmin);
             player.sendPluginMessage(plugin, ModProtocol.CHANNEL, baos.toByteArray());
         } catch (IOException ignored) {}

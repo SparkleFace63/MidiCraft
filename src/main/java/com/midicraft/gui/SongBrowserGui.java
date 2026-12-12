@@ -92,7 +92,6 @@ public class SongBrowserGui {
         if (progressTask != null) { progressTask.cancel(); progressTask = null; }
     }
 
-    public boolean isPickMode() { return pickForPlaylist != null; }
 
     public void setQuery(String query) {
         this.query = query; this.page = 0; loadPage(); render();

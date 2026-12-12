@@ -56,11 +56,7 @@ public class Song {
     // ── track helpers ────────────────────────────────────────────────────────
 
     public void  addTrack(Track t)          { tracks.add(t); }
-    public void  removeTrack(UUID trackId)  { tracks.removeIf(t -> t.getId().equals(trackId)); }
 
-    public Track getTrack(UUID trackId) {
-        return tracks.stream().filter(t -> t.getId().equals(trackId)).findFirst().orElse(null);
-    }
 
     /** Duration in Minecraft ticks (last note tick + 1 second padding). */
     public long getDurationTicks() {

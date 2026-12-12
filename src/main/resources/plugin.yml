@@ -1,9 +1,13 @@
 name: MidiCraft
-version: '1.0.0'
+version: '${version}'
 main: com.midicraft.MidiCraft
 api-version: '26.3'
 description: MIDI song browser with playlists, radio, and submissions
 authors: [ SparkleFace63 ]
+
+# Downloaded by Paper at startup instead of being packed into the jar
+libraries:
+  - org.xerial:sqlite-jdbc:3.45.3.0
 
 commands:
   midi:
@@ -86,12 +90,7 @@ permissions:
 
   midicraft.compose:
     description: >
-      Use the MidiCraft client mod piano roll to create new songs and submit them
-      for admin review. Requires the client mod to be installed.
+      With the MidiCraft client mod: submit .mid files from your computer for admin
+      review, and change track instruments/volume/mute/transpose on songs.
     default: false
 
-  midicraft.edit:
-    description: >
-      Use the MidiCraft client mod to edit existing approved songs.
-      Requires the client mod to be installed and midicraft.compose.
-    default: false

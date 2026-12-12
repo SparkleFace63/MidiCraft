@@ -38,13 +38,7 @@ public class Track {
 
     public void addNote(Note note) { notes.add(note); }
 
-    public void removeNote(long tick, int pitch) {
-        notes.removeIf(n -> n.getTick() == tick && n.getPitch() == pitch);
-    }
 
-    public boolean hasNote(long tick, int pitch) {
-        return notes.stream().anyMatch(n -> n.getTick() == tick && n.getPitch() == pitch);
-    }
 
     // ── accessors ────────────────────────────────────────────────────────────
 

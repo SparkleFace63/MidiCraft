@@ -25,6 +25,7 @@ public class PlaybackEngine {
     public PlaybackEngine(MidiCraft plugin) {
         this.plugin = plugin;
         this.broadcastRadius = plugin.getConfig().getDouble("default-broadcast-radius", 16);
+        this.sustainedMode   = plugin.getConfig().getBoolean("sustained-notes", false);
     }
 
     // ── Song playback ─────────────────────────────────────────────────────────
@@ -61,16 +62,6 @@ public class PlaybackEngine {
         return rp;
     }
 
-    public RadioPlayer playRadioNearby(Player controller) {
-        stop(controller.getUniqueId());
-        double cap = plugin.getConfig().getDouble("max-broadcast-radius", 64);
-        RadioPlayer rp = new RadioPlayer(plugin, controller, SongPlayer.Mode.RADIUS,
-                Math.min(broadcastRadius, cap));
-        rp.setSustained(sustainedMode);
-        radios.put(controller.getUniqueId(), rp);
-        rp.start();
-        return rp;
-    }
 
     // ── Playlist playback ─────────────────────────────────────────────────────
 
@@ -84,16 +75,6 @@ public class PlaybackEngine {
         return pp;
     }
 
-    public PlaylistPlayer playPlaylistNearby(Player controller, Playlist playlist) {
-        stop(controller.getUniqueId());
-        double cap = plugin.getConfig().getDouble("max-broadcast-radius", 64);
-        PlaylistPlayer pp = new PlaylistPlayer(plugin, playlist, controller,
-                SongPlayer.Mode.RADIUS, Math.min(broadcastRadius, cap));
-        pp.setSustained(sustainedMode);
-        playlists.put(controller.getUniqueId(), pp);
-        pp.start();
-        return pp;
-    }
 
     // ── Broadcast toggle ──────────────────────────────────────────────────────
 
@@ -129,6 +110,8 @@ public class PlaybackEngine {
 
     public boolean toggleSustained() {
         sustainedMode = !sustainedMode;
+        plugin.getConfig().set("sustained-notes", sustainedMode); // remember it across restarts
+        plugin.saveConfig();
         // Apply immediately to all active players
         for (SongPlayer sp : active.values())     sp.setSustained(sustainedMode);
         for (PlaylistPlayer pp : playlists.values())
@@ -192,12 +175,13 @@ public class PlaybackEngine {
     }
 
     public double getBroadcastRadius()          { return broadcastRadius; }
-    public void   setBroadcastRadius(double r)  { this.broadcastRadius = r; }
+    public void   setBroadcastRadius(double r)  {
+        this.broadcastRadius = r;
+        plugin.getConfig().set("default-broadcast-radius", (int) r); // remember it across restarts
+        plugin.saveConfig();
+    }
 
     public SongPlayer getPlayer(UUID uuid)             { return active.get(uuid); }
-    public PlaylistPlayer getPlaylistPlayer(UUID uuid) { return playlists.get(uuid); }
-    public RadioPlayer getRadioPlayer(UUID uuid)       { return radios.get(uuid); }
-    public Collection<SongPlayer> allPlayers()         { return active.values(); }
 
     public SongPlayer getActiveSongPlayer(UUID uuid) {
         SongPlayer sp = active.get(uuid);

@@ -2,13 +2,17 @@
 #  MidiCraft Configuration
 # ─────────────────────────────────────────────
 
-# How far (in blocks) nearby broadcast reaches by default
+# How far (in blocks) nearby broadcast reaches. /midi admin setradius changes this.
 default-broadcast-radius: 16
 
 # Absolute maximum radius (players cannot exceed this)
 max-broadcast-radius: 64
 
-# Maximum songs each player may store (ignored for midicraft.admin)
+# Hold notes for their full length instead of short plucks. /midi admin sustained toggles this.
+sustained-notes: false
+
+# Maximum songs each player may store (approved songs + pending
+# submissions). Admins aren't limited. 0 = no limit.
 max-songs-per-player: 50
 
 # Sub-folder inside the plugin data folder where .mid files are placed for import

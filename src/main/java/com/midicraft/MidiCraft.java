@@ -105,6 +105,24 @@ public class MidiCraft extends JavaPlugin {
         getLogger().info("MidiCraft disabled.");
     }
 
+    /**
+     * Returns why this player can't add another song (the max-songs-per-player limit),
+     * or null if they can. Approved songs and pending submissions both count. Admins are exempt.
+     * Does database work, so call it off the main thread where possible.
+     */
+    public String songLimitMessage(org.bukkit.entity.Player p) {
+        if (p.hasPermission("midicraft.admin")) return null;
+        int max = getConfig().getInt("max-songs-per-player", 50);
+        if (max <= 0) return null;
+        java.util.UUID id = p.getUniqueId();
+        long pending = database.getSubmissionsByPlayer(id).stream()
+            .filter(s -> s.getStatus() == com.midicraft.data.Submission.Status.PENDING).count();
+        int total = database.getSongCountByPlayer(id) + (int) pending;
+        return total >= max
+            ? "You've reached the limit of " + max + " songs (including ones waiting for review)."
+            : null;
+    }
+
     public Database           getDatabase()       { return database; }
     public PlaybackEngine     getPlaybackEngine() { return playbackEngine; }
     public GuiManager         getGuiManager()     { return guiManager; }
