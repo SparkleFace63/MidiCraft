@@ -251,7 +251,9 @@ public class SongPlayer {
         Track track = ev.track();
         com.midicraft.data.Note note = ev.note();
         int pitch = note.getPitch() + ev.trackTranspose() + pitchOffset;
-        pitch = Math.max(0, Math.min(24, pitch));
+        // Note blocks only span two octaves: fold anything outside by octaves (keeps the note's name)
+        while (pitch < 0)  pitch += 12;
+        while (pitch > 24) pitch -= 12;
 
         // pitch 0=F#3(0.5x), 12=F#4(1.0x), 24=F#5(2.0x)
         // Formula: 2^((pitch-12)/12)

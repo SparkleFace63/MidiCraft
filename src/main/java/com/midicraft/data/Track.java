@@ -54,7 +54,8 @@ public class Track {
     public void setInstrument(McInstrument inst)  { this.instrument = inst; }
     public void setVolume(float v)                { this.volume     = clamp01(v); }
     public void setMuted(boolean muted)           { this.muted      = muted; }
-    public void setTransposeOffset(int semitones) { this.transposeOffset = Math.max(-12, Math.min(12, semitones)); }
+    /** Up to 3 octaves (36 semitones) either way. */
+    public void setTransposeOffset(int semitones) { this.transposeOffset = Math.max(-36, Math.min(36, semitones)); }
 
     private static float clamp01(float v) { return Math.max(0f, Math.min(1f, v)); }
 }

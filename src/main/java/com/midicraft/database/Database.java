@@ -669,7 +669,7 @@ public class Database {
     public boolean updateTrackTranspose(UUID trackId, int semitones) {
         try (PreparedStatement ps = connection.prepareStatement(
                 "UPDATE tracks SET transpose_offset=? WHERE id=?")) {
-            ps.setInt(1, Math.max(-12, Math.min(12, semitones)));
+            ps.setInt(1, Math.max(-36, Math.min(36, semitones)));
             ps.setString(2, trackId.toString());
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {

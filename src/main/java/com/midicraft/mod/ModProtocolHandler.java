@@ -474,7 +474,7 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
 
     private void handleSetTrackTranspose(Player player, DataInputStream in) throws java.io.IOException {
         UUID trackId = new UUID(in.readLong(), in.readLong());
-        int semitones = in.readInt();
+        int semitones = Math.max(-36, Math.min(36, in.readInt()));
         if (!mayEditTracks(player)) { sendError(player, "You don't have permission to edit tracks."); return; }
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
             if (!ownsTrackOrAdmin(player, trackId)) {

@@ -107,18 +107,18 @@ public class TrackEditorGui {
 
             // Col 6: transpose down
             inventory.setItem(base + 6, makeItem(Material.ORANGE_DYE,
-                "§6▼ Transpose", "§7−1 semitone per click"));
+                "§6▼ Transpose", "§7Click: −1 semitone", "§7Right-click: −1 octave"));
 
             // Col 7: transpose display
             int trans = t.getTransposeOffset();
             inventory.setItem(base + 7, makeItem(Material.COMPARATOR,
                 "§bTranspose: §f" + (trans >= 0 ? "+" : "") + trans + " st",
                 "§7Shifts this track up or down",
-                "§7Range: §f−12 §7to §f+12 §7semitones"));
+                "§7Range: §f−3 §7to §f+3 §7octaves"));
 
             // Col 8: transpose up
             inventory.setItem(base + 8, makeItem(Material.CYAN_DYE,
-                "§b▲ Transpose", "§7+1 semitone per click"));
+                "§b▲ Transpose", "§7Click: +1 semitone", "§7Right-click: +1 octave"));
         }
 
         // Controls row (row 5, slots 45-53)
@@ -167,12 +167,12 @@ public class TrackEditorGui {
                     t.setMuted(!t.isMuted());
                     refresh();
                 }
-                case 6 -> { // transpose down
-                    t.setTransposeOffset(t.getTransposeOffset() - 1);
+                case 6 -> { // transpose down (right-click: an octave)
+                    t.setTransposeOffset(t.getTransposeOffset() - (rightClick ? 12 : 1));
                     refresh();
                 }
-                case 8 -> { // transpose up
-                    t.setTransposeOffset(t.getTransposeOffset() + 1);
+                case 8 -> { // transpose up (right-click: an octave)
+                    t.setTransposeOffset(t.getTransposeOffset() + (rightClick ? 12 : 1));
                     refresh();
                 }
             }

@@ -19,6 +19,7 @@
 - Song lengths are stored in the database, so the mod's browser shows every song's length right away (existing songs are filled in on first start).
 - The mod is told how far into a song playback is, instead of the server's clock time, so players whose PC clock differs from the server's no longer start mid-song or out of sync.
 - Each instrument is fitted into its own note-block range on import. Bass and didgeridoo were placed two octaves too low and bells, chimes and xylophone two octaves too high, because every instrument was treated as a harp. Re-import older songs to fix them.
+- Tracks can be shifted up to 3 octaves either way (was 1). In the chest track editor, right-click the transpose buttons to move a whole octave. On note blocks, notes pushed past the two-octave range wrap round by an octave instead of all landing on the top or bottom note.
 - New admin actions for the mod: rename, set author, sustained toggle, broadcast radius.
 - Removed the unused `midicraft.edit` permission and old dead code.
 - Jar is about 160 KB (was 13.7 MB): Paper downloads the SQLite driver at startup.
