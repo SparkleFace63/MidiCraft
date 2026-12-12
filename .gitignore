@@ -13,12 +13,12 @@ out/
 bin/
 
 # Local test server and runtime data
-run/
+/run/
 *.db
 *.db-shm
 *.db-wal
-songs/
-midi/
+/songs/
+/midi/
 
 # Private notes and server config
 PRIVATE-*.md
