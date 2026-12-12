@@ -326,6 +326,32 @@ public class Database {
         }
     }
 
+    /** Who imported the song a track belongs to, or null if the track doesn't exist. */
+    public UUID getTrackSongAuthor(UUID trackId) {
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT s.author_uuid FROM tracks t JOIN songs s ON s.id = t.song_id WHERE t.id = ?")) {
+            ps.setString(1, trackId.toString());
+            try (var rs = ps.executeQuery()) {
+                return rs.next() ? UUID.fromString(rs.getString(1)) : null;
+            }
+        } catch (SQLException | IllegalArgumentException e) {
+            plugin.getLogger().log(Level.WARNING, "Failed to look up track owner", e); return null;
+        }
+    }
+
+    /** Rename a song without rewriting its tracks and notes. */
+    public boolean setSongName(UUID songId, String newName) {
+        try (PreparedStatement ps = connection.prepareStatement(
+                "UPDATE songs SET name=?, updated_at=? WHERE id=?")) {
+            ps.setString(1, newName);
+            ps.setLong  (2, System.currentTimeMillis());
+            ps.setString(3, songId.toString());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to rename song", e); return false;
+        }
+    }
+
     /** Update just the display author name on a song (for /midi admin setauthor). UUID stays as the importer. */
     public boolean setSongAuthor(UUID songId, String newAuthorName) {
         try (PreparedStatement ps = connection.prepareStatement(

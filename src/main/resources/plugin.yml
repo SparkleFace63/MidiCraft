@@ -2,7 +2,7 @@ name: MidiCraft
 version: '${version}'
 main: com.midicraft.MidiCraft
 api-version: '26.3'
-description: MIDI song browser with playlists, radio, and submissions
+description: Import and play MIDI songs in-game, with a song browser, playlists, radio, likes and submissions
 authors: [ SparkleFace63 ]
 
 # Downloaded by Paper at startup instead of being packed into the jar
@@ -79,7 +79,7 @@ permissions:
     default: false
 
   midicraft.tracks.own:
-    description: Open the track editor for your own songs
+    description: Change instruments, volume, mute and transpose on your own songs
     default: false
 
   midicraft.admin:
@@ -91,6 +91,6 @@ permissions:
   midicraft.compose:
     description: >
       With the MidiCraft client mod: submit .mid files from your computer for admin
-      review, and change track instruments/volume/mute/transpose on songs.
+      review, and change track instruments/volume/mute/transpose on your own songs.
     default: false
 

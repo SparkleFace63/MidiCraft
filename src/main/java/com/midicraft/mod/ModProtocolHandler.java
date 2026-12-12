@@ -76,6 +76,9 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
         }
     }
 
+    /** Players already told their mod version doesn't match (cleared when they leave). */
+    private final Set<UUID> versionWarned = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     public ModProtocolHandler(MidiCraft plugin) {
         this.plugin = plugin;
     }
@@ -109,6 +112,7 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
         clientActiveSong.remove(uuid);
         clientStartTime.remove(uuid);
         uploadSessions.values().removeIf(s -> s.playerUuid.equals(uuid));
+        versionWarned.remove(uuid);
     }
 
     @EventHandler
@@ -198,6 +202,7 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
             // Different protocol: don't talk to this client at all, so neither side gets confused.
             // The player still hears music the vanilla way (note blocks).
             modPlayers.remove(player.getUniqueId());
+            if (!versionWarned.add(player.getUniqueId())) return; // the mod retries its handshake; warn once
             plugin.getLogger().info(player.getName() + " has MidiCraft mod protocol v" + modVersion
                 + " but the server uses v" + ModProtocol.PROTOCOL_VERSION + "; mod features disabled for them.");
             String which = modVersion < ModProtocol.PROTOCOL_VERSION ? "older" : "newer";
@@ -437,13 +442,30 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
         });
     }
 
+    /** Same rule as /midi tracks: admins edit any song; others need compose or tracks.own, and only their own songs. */
+    private boolean mayEditTracks(Player player) {
+        return player.hasPermission("midicraft.admin")
+            || player.hasPermission("midicraft.compose")
+            || player.hasPermission("midicraft.tracks.own");
+    }
+
+    /** Runs off the main thread (database lookup). */
+    private boolean ownsTrackOrAdmin(Player player, UUID trackId) {
+        if (player.hasPermission("midicraft.admin")) return true;
+        UUID owner = plugin.getDatabase().getTrackSongAuthor(trackId);
+        return owner != null && owner.equals(player.getUniqueId());
+    }
+
     private void handleSetTrackVolume(Player player, DataInputStream in) throws java.io.IOException {
         UUID trackId = new UUID(in.readLong(), in.readLong());
         float volume = in.readFloat();
-        if (!player.hasPermission("midicraft.compose") && !player.hasPermission("midicraft.admin")) {
-            sendError(player, "No permission to edit tracks."); return;
-        }
+        if (!mayEditTracks(player)) { sendError(player, "You don't have permission to edit tracks."); return; }
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            if (!ownsTrackOrAdmin(player, trackId)) {
+                plugin.getServer().getScheduler().runTask(plugin, () ->
+                    sendError(player, "You can only edit tracks on your own songs."));
+                return;
+            }
             plugin.getDatabase().updateTrackVolume(trackId, volume);
             plugin.getServer().getScheduler().runTask(plugin, () ->
                 sendAdminAck(player, true, "Track volume updated."));
@@ -453,10 +475,13 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
     private void handleSetTrackMuted(Player player, DataInputStream in) throws java.io.IOException {
         UUID trackId = new UUID(in.readLong(), in.readLong());
         boolean muted = in.readBoolean();
-        if (!player.hasPermission("midicraft.compose") && !player.hasPermission("midicraft.admin")) {
-            sendError(player, "No permission to edit tracks."); return;
-        }
+        if (!mayEditTracks(player)) { sendError(player, "You don't have permission to edit tracks."); return; }
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            if (!ownsTrackOrAdmin(player, trackId)) {
+                plugin.getServer().getScheduler().runTask(plugin, () ->
+                    sendError(player, "You can only edit tracks on your own songs."));
+                return;
+            }
             plugin.getDatabase().updateTrackMuted(trackId, muted);
             plugin.getServer().getScheduler().runTask(plugin, () ->
                 sendAdminAck(player, true, muted ? "Track muted." : "Track unmuted."));
@@ -466,10 +491,13 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
     private void handleSetTrackTranspose(Player player, DataInputStream in) throws java.io.IOException {
         UUID trackId = new UUID(in.readLong(), in.readLong());
         int semitones = in.readInt();
-        if (!player.hasPermission("midicraft.compose") && !player.hasPermission("midicraft.admin")) {
-            sendError(player, "No permission to edit tracks."); return;
-        }
+        if (!mayEditTracks(player)) { sendError(player, "You don't have permission to edit tracks."); return; }
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            if (!ownsTrackOrAdmin(player, trackId)) {
+                plugin.getServer().getScheduler().runTask(plugin, () ->
+                    sendError(player, "You can only edit tracks on your own songs."));
+                return;
+            }
             plugin.getDatabase().updateTrackTranspose(trackId, semitones);
             plugin.getServer().getScheduler().runTask(plugin, () ->
                 sendAdminAck(player, true, "Transpose set to " + semitones + " semitones."));
@@ -479,11 +507,13 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
     private void handleSetTrackInstrument(Player player, DataInputStream in) throws java.io.IOException {
         UUID trackId = new UUID(in.readLong(), in.readLong());
         String instrument = readUtf(in);
-        // Require compose or admin
-        if (!player.hasPermission("midicraft.compose") && !player.hasPermission("midicraft.admin")) {
-            sendError(player, "You don't have permission to edit tracks."); return;
-        }
+        if (!mayEditTracks(player)) { sendError(player, "You don't have permission to edit tracks."); return; }
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            if (!ownsTrackOrAdmin(player, trackId)) {
+                plugin.getServer().getScheduler().runTask(plugin, () ->
+                    sendError(player, "You can only edit tracks on your own songs."));
+                return;
+            }
             boolean ok = plugin.getDatabase().updateTrackInstrument(trackId, instrument);
             plugin.getServer().getScheduler().runTask(plugin, () ->
                 sendAdminAck(player, ok, ok ? "Track updated to " + instrument : "Track update failed."));
@@ -631,9 +661,7 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
             sendAdminAck(player, false, "Name must be 1-48 characters."); return;
         }
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
-            Song full = plugin.getDatabase().loadSong(songId);
-            boolean ok = full != null;
-            if (ok) { full.setName(newName); plugin.getDatabase().saveSong(full); }
+            boolean ok = plugin.getDatabase().setSongName(songId, newName);
             plugin.getServer().getScheduler().runTask(plugin, () ->
                 sendAdminAck(player, ok, ok ? "Renamed to " + newName : "Song not found."));
         });

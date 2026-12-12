@@ -342,10 +342,7 @@ public class MidiCommand implements TabExecutor {
         if (song == null) return;
         if (newName.length() > 48) { err(p, "Name too long (max 48 characters)."); return; }
 
-        Song full = plugin.getDatabase().loadSong(song.getId());
-        if (full == null) { err(p, "Failed to load song."); return; }
-        full.setName(newName);
-        plugin.getDatabase().saveSong(full);
+        if (!plugin.getDatabase().setSongName(song.getId(), newName)) { err(p, "Failed to rename song."); return; }
         p.sendMessage(Component.text("✔ Renamed to §e" + newName, NamedTextColor.GREEN));
     }
 
