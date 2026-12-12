@@ -7,7 +7,7 @@ The optional **MidiCraft Client** mod (Fabric, Minecraft 26.2 / 26.3) adds real-
 <!-- TODO: screenshot or GIF of the song browser -->
 
 ## Features
-- **Song library:** admins import `.mid` files, and players browse, search and play them.
+- **Song library:** admins import `.mid` files, and players browse, search and play them. Tracks keep the names the file gives them, and drums are split into kick, snare and hi-hat tracks with the right note-block sounds.
 - **Private or nearby playback:** play a song just for yourself, or broadcast it to players around you.
 - **Radio:** endless shuffle of the whole library (`/midi play random`).
 - **Playlists:** create, fill, shuffle-play, like, and pick an icon block.
@@ -33,14 +33,18 @@ This is a **Paper-only** plugin. It uses Paper's Adventure API and won't run on 
 ## Commands
 | Command | What it does |
 |---|---|
-| `/midi` | Open the menu |
+| `/midi` | Show the commands you can use |
+| `/midi browse` | Open the song browser menu |
 | `/midi play <song>` · `/midi play random` · `/midi stop` | Play, radio, stop |
-| `/midi search <words>` · `/midi info <song>` | Find songs |
-| `/midi playlist create\|add\|remove\|play\|info\|like\|delete\|search\|setblock ...` | Playlists |
+| `/midi broadcast` | Toggle whether nearby players hear what you play |
+| `/midi search <words>` · `/midi info <song>` · `/midi list` | Find songs, list your songs |
+| `/midi playlist create\|add\|remove\|play\|list\|info\|like\|browse\|search\|delete\|setblock ...` | Playlists |
 | `/midi suggest <url> <song name> [author]` | Suggest a song. The URL must be a **direct download link** to a `.mid` file. Put names with spaces in quotes. |
+| `/midi suggested` | See and manage your submissions |
 | `/midi delete <song>` · `/midi tracks <song>` | Manage your own songs |
 | `/song` · `/like` | Now playing, like the current song |
-| `/midi admin import\|delete\|rename\|setauthor\|setblock\|setradius\|sustained\|play\|stop\|soundfonts ...` | Admin tools |
+| `/midi admin import\|review\|delete\|rename\|setauthor\|setblock\|setradius\|sustained\|play\|stop\|soundfonts ...` | Admin tools |
+| `/midi admin reimport <song>\|all` | Rebuild songs from their original `.mid` with the current importer. Keeps likes, plays and playlists; resets track edits. |
 
 ## Permissions
 | Permission | Who it's for |
@@ -56,7 +60,8 @@ This is a **Paper-only** plugin. It uses Paper's Adventure API and won't run on 
 |---|---|---|
 | `default-broadcast-radius` / `max-broadcast-radius` | 16 / 64 | How far broadcast music reaches |
 | `max-songs-per-player` | 50 | Songs plus pending submissions a player may have (admins exempt, 0 = no limit) |
-| `max-submission-size-mb` | 5 | Largest file `/midi suggest` accepts |
+| `max-submission-size-mb` | 5 | Largest `.mid` file accepted from `/midi suggest` or the mod's Submit Song |
+| `midi-import-dir` | midi | Folder inside `plugins/MidiCraft/` that `/midi admin import` reads from |
 | `midi-max-tracks` / `midi-max-notes` / `midi-max-duration-ticks` | 32 / 100000 / 36000 | Limits on imported files |
 | `sustained-notes` | false | Notes ring out instead of short plucks. `/midi admin sustained` changes it and saves it. |
 

@@ -18,7 +18,7 @@ max-songs-per-player: 50
 # Sub-folder inside the plugin data folder where .mid files are placed for import
 midi-import-dir: midi
 
-# Maximum size in megabytes for submitted .mid files (via /midi suggest)
+# Maximum size in megabytes for submitted .mid files (/midi suggest and the mod's Submit Song)
 max-submission-size-mb: 5
 
 # ── MIDI import safety limits ──────────────────────────────────────────────────

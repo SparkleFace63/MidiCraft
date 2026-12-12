@@ -22,6 +22,8 @@ public class Song {
     private boolean      looping;
     private String       block;       // Material name for browser icon
     private final List<Track> tracks = new ArrayList<>();
+    /** Length saved in the database, for songs loaded without their notes (lists). */
+    private long storedDurationTicks = 0;
 
     // ── constructors ─────────────────────────────────────────────────────────
 
@@ -58,8 +60,11 @@ public class Song {
     public void  addTrack(Track t)          { tracks.add(t); }
 
 
+    public void setStoredDurationTicks(long ticks) { this.storedDurationTicks = Math.max(0, ticks); }
+
     /** Duration in Minecraft ticks (last note tick + 1 second padding). */
     public long getDurationTicks() {
+        if (tracks.isEmpty() && storedDurationTicks > 0) return storedDurationTicks; // metadata-only load
         long max = 0;
         for (Track t : tracks)
             for (Note n : t.getNotes())

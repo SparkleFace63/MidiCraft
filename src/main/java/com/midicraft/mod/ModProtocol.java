@@ -76,7 +76,6 @@ public final class ModProtocol {
     public static final byte S_ADMIN_SETTINGS      = 0x15; // admin: sustained on/off, broadcast radius, max radius
 
     // ACTION byte values
-    public static final byte ACTION_LIKE   = 0x01;
     public static final byte ACTION_SKIP   = 0x02;
     public static final byte ACTION_PAUSE  = 0x03;
     public static final byte ACTION_STOP   = 0x04;

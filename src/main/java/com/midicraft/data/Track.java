@@ -43,7 +43,6 @@ public class Track {
     // ── accessors ────────────────────────────────────────────────────────────
 
     public UUID         getId()         { return id; }
-    public UUID         getSongId()     { return songId; }
     public String       getName()       { return name; }
     public McInstrument getInstrument() { return instrument; }
     public float        getVolume()     { return volume; }

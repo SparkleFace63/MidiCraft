@@ -470,6 +470,8 @@ public class MidiCommand implements TabExecutor {
             p.sendMessage(Component.text("§f/midi admin play §7<selector> §7<song name>"));
             p.sendMessage(Component.text("  §8Selectors: §f@a §8all, §f@p §8nearest, §f@r §8random, §fPlayerName, §f@a[tag=x]"));
             p.sendMessage(Component.text("§f/midi admin setradius §7<blocks>"));
+            p.sendMessage(Component.text("§f/midi admin reimport §7<song name|all> §8— rebuild songs from their"
+                + " original .mid (better drums and track names; resets track edits)"));
             return;
         }
         switch (args[1].toLowerCase()) {
@@ -484,8 +486,57 @@ public class MidiCommand implements TabExecutor {
             case "stop"      -> cmdAdminStop(p, args);
             case "play"      -> cmdAdminPlay(p, args);
             case "setradius" -> cmdSetRadius(p, args);
+            case "reimport"  -> cmdReimport(p, args);
             default -> err(p, "Unknown admin subcommand. Type §f/midi admin §cfor help.");
         }
+    }
+
+    /**
+     * Rebuilds songs from their stored original .mid with the current importer. Keeps each song's id,
+     * name, credit, icon, likes, plays and playlists; replaces its tracks (track edits are reset).
+     */
+    private void cmdReimport(Player p, String[] args) {
+        String target = ArgParser.joined(args, 2).trim();
+        if (target.isEmpty()) { usage(p, "/midi admin reimport <song name|all>"); return; }
+        List<UUID> ids;
+        if (target.equalsIgnoreCase("all")) {
+            ids = plugin.getDatabase().getAllSongIds();
+        } else {
+            Song song = findSongAdmin(p, target);
+            if (song == null) return;
+            ids = List.of(song.getId());
+        }
+        MidiImporter.MAX_TRACKS         = plugin.getConfig().getInt("midi-max-tracks", 32);
+        MidiImporter.MAX_NOTES          = plugin.getConfig().getInt("midi-max-notes", 100000);
+        MidiImporter.MAX_DURATION_TICKS = plugin.getConfig().getLong("midi-max-duration-ticks", 36000);
+        p.sendMessage(Component.text("Re-importing " + ids.size() + " song(s)…", NamedTextColor.GRAY));
+
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            int ok = 0, noFile = 0, failed = 0;
+            for (UUID id : ids) {
+                try {
+                    String path = plugin.getDatabase().getSongFilePath(id);
+                    java.io.File file = path == null ? null : new java.io.File(path);
+                    Song meta = plugin.getDatabase().loadSongMeta(id);
+                    if (meta == null) { failed++; continue; }
+                    // No original, or only a rebuilt copy: re-importing would lose detail, so leave it
+                    if (file == null || !file.exists()
+                            || com.midicraft.midi.MidiExporter.looksExported(file)) { noFile++; continue; }
+                    Song fresh = MidiImporter.importMidi(file, meta.getName(), meta.getAuthorUuid(), meta.getAuthorName());
+                    for (com.midicraft.data.Track t : fresh.getTracks()) meta.addTrack(t);
+                    if (plugin.getDatabase().saveSong(meta)) ok++; else failed++;
+                } catch (Exception e) {
+                    failed++;
+                    plugin.getLogger().warning("Re-import failed for song " + id + ": " + e.getMessage());
+                }
+            }
+            final int fOk = ok, fNo = noFile, fFail = failed;
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                p.sendMessage(Component.text("✔ Re-imported " + fOk + " song(s).", NamedTextColor.GREEN));
+                if (fNo > 0) p.sendMessage(Component.text(fNo + " skipped: no original .mid stored.", NamedTextColor.YELLOW));
+                if (fFail > 0) p.sendMessage(Component.text(fFail + " failed (see server log).", NamedTextColor.RED));
+            });
+        });
     }
 
     private void cmdAdminSoundfonts(Player p, String[] args) {
@@ -1034,7 +1085,7 @@ public class MidiCommand implements TabExecutor {
                     opts.addAll(allSongNames(args[1]));
                     return filter(args[1], opts.toArray(new String[0]));
                 }
-                case "admin"   -> { return filter(args[1], "import","rename","setauthor","setblock","delete","sustained","review","soundfonts","play","stop","setradius"); }
+                case "admin"   -> { return filter(args[1], "import","rename","setauthor","setblock","delete","sustained","review","soundfonts","play","stop","setradius","reimport"); }
                 case "suggest"   -> { return List.of("<url>"); }
                 case "suggested" -> { return filter(args[1], "cancel"); }
                 case "search"  -> { return List.of("<search words>"); }
@@ -1057,6 +1108,11 @@ public class MidiCommand implements TabExecutor {
                         case "setradius"          -> List.of("16","32","64");
                         case "import"             -> midiFileNames(args[2]);
                         case "rename","setauthor","setblock","delete" -> allSongNames(args[2]);
+                        case "reimport"           -> {
+                            List<String> r = new ArrayList<>(List.of("all"));
+                            r.addAll(allSongNames(args[2]));
+                            yield r;
+                        }
                         case "sustained","review" -> Collections.emptyList();
                         case "soundfonts","sf"    -> filter(args[2], "approve","reject");
                         default -> Collections.emptyList();

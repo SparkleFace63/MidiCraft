@@ -115,10 +115,24 @@ public enum McInstrument {
      * Map a General MIDI percussion note (MIDI channel 9) to a drum-like instrument.
      */
     public static McInstrument fromPercussion(int midiNote) {
-        if (midiNote == 35 || midiNote == 36) return BASS_DRUM; // Bass Drum 1 & 2
-        if (midiNote == 38 || midiNote == 40) return SNARE;     // Acoustic/Electric Snare
-        if (midiNote >= 42 && midiNote <= 46) return HAT;       // Hi-Hats
-        if (midiNote >= 49 && midiNote <= 57) return HAT;       // Cymbals
-        return SNARE;                                            // Toms, other
+        return switch (midiNote) {
+            // Kicks and low/mid toms
+            case 35, 36, 41, 43, 45, 47 -> BASS_DRUM;
+            // Hi-hats, cymbals, tambourine, shakers
+            case 42, 44, 46, 49, 51, 52, 53, 54, 55, 57, 59, 69, 70, 82 -> HAT;
+            case 56 -> COW_BELL;
+            // Snares, claps, high toms, everything else
+            default -> SNARE;
+        };
+    }
+
+    /** Track name for each drum sound when a drum part is split on import. */
+    public static String drumTrackName(McInstrument drum) {
+        return switch (drum) {
+            case BASS_DRUM -> "Drums: Kick & Toms";
+            case HAT       -> "Drums: Hi-hat & Cymbals";
+            case COW_BELL  -> "Drums: Cowbell";
+            default        -> "Drums: Snare & Claps";
+        };
     }
 }

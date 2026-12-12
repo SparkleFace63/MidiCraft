@@ -11,6 +11,13 @@
 - Mod uploads are size-checked against `max-submission-size-mb`, one upload per player, cleaned up on logout.
 - Track changes from the mod follow the same rule as `/midi tracks`: your own songs only, unless you're an admin.
 - Renaming a song no longer rewrites all its notes.
+- Drums: the import used to turn a song's whole drum part into snare. Drums are now split by sound (kick and toms, snare and claps, hi-hat and cymbals, cowbell) using the General MIDI drum map, each on its own track.
+- Imported tracks keep the names the file gives them (e.g. "Ch 4 – Vocal Guide") and are listed in channel order.
+- Note-block timing: notes are rounded to the nearest 50 ms tick instead of always the earlier one, which removes an uneven stagger on fast rhythms.
+- Instrument changes are read in time order across all tracks.
+- New `/midi admin reimport <song>|all`: rebuilds songs from their stored original `.mid`, to get the drum and name fixes on songs imported before 1.1.0. Keeps likes, plays, playlists and IDs; resets track edits. Skips songs that only have a rebuilt copy.
+- Song lengths are stored in the database, so the mod's browser shows every song's length right away (existing songs are filled in on first start).
+- The mod is told how far into a song playback is, instead of the server's clock time, so players whose PC clock differs from the server's no longer start mid-song or out of sync.
 - New admin actions for the mod: rename, set author, sustained toggle, broadcast radius.
 - Removed the unused `midicraft.edit` permission and old dead code.
 - Jar is about 160 KB (was 13.7 MB): Paper downloads the SQLite driver at startup.

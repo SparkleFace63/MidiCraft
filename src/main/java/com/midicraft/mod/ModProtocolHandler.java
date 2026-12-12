@@ -288,22 +288,6 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
         byte action = in.readByte();
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             switch (action) {
-                case ModProtocol.ACTION_LIKE -> {
-                    Song song = getEffectiveSong(player);
-                    if (song != null) {
-                        final Song songFinal = song;
-                        // DB write async to avoid main-thread stall
-                        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
-                            boolean liked = plugin.getDatabase().toggleLike(
-                                player.getUniqueId(), songFinal.getId(), player.getName());
-                            plugin.getServer().getScheduler().runTask(plugin, () ->
-                                player.sendMessage(Component.text(
-                                    liked ? "❤ Liked: " : "♡ Unliked: ",
-                                    liked ? NamedTextColor.RED : NamedTextColor.GRAY)
-                                    .append(Component.text(songFinal.getName(), NamedTextColor.YELLOW))));
-                        });
-                    }
-                }
                 case ModProtocol.ACTION_SKIP -> {
                     // If playing client-side, just clear tracking (client handles it)
                     if (clientActiveSong.containsKey(player.getUniqueId())) {
@@ -1070,7 +1054,8 @@ public class ModProtocolHandler implements PluginMessageListener, Listener {
             out.writeLong(song.getId().getLeastSignificantBits());
             writeUtf(out, song.getName());
             writeUtf(out, song.getAuthorName());
-            out.writeLong(startEpochMs);
+            // How far into the song we are, not a clock time: the player's PC clock may differ from ours.
+            out.writeLong(Math.max(0, System.currentTimeMillis() - startEpochMs));
             out.writeBoolean(isRadio);
             out.writeBoolean(isBroadcast);
             player.sendPluginMessage(plugin, ModProtocol.CHANNEL, baos.toByteArray());

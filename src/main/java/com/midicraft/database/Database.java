@@ -70,6 +70,15 @@ public class Database {
             try { s.execute("DROP TABLE IF EXISTS drafts"); } catch (SQLException ignored) {}
             // v2: playlists is_system flag
             try { s.execute("ALTER TABLE playlists ADD COLUMN is_system INTEGER NOT NULL DEFAULT 0"); } catch (SQLException ignored) {}
+            // v3 (1.1.0): store each song's length so song lists can show it without loading notes
+            boolean addedDuration = false;
+            try { s.execute("ALTER TABLE songs ADD COLUMN duration_ticks INTEGER NOT NULL DEFAULT 0"); addedDuration = true; }
+            catch (SQLException ignored) {}
+            if (addedDuration) {
+                int n = s.executeUpdate("UPDATE songs SET duration_ticks = 20 + COALESCE("
+                    + "(SELECT MAX(n.tick) FROM notes n JOIN tracks t ON n.track_id = t.id WHERE t.song_id = songs.id), 0)");
+                plugin.getLogger().info("Stored song lengths for " + n + " existing songs.");
+            }
         } catch (Exception e) {
             plugin.getLogger().log(Level.WARNING, "Migration warning (non-fatal): " + e.getMessage());
         }
@@ -231,15 +240,15 @@ public class Database {
                 try (PreparedStatement ps = connection.prepareStatement("""
                         INSERT INTO songs
                             (id,name,author_uuid,author_name,description,created_at,updated_at,
-                             play_count,likes,is_public,tempo_multiplier,pitch_offset,looping,block)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                             play_count,likes,is_public,tempo_multiplier,pitch_offset,looping,block,duration_ticks)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                         ON CONFLICT(id) DO UPDATE SET
                             name=excluded.name, description=excluded.description,
                             author_uuid=excluded.author_uuid, author_name=excluded.author_name,
                             updated_at=excluded.updated_at, is_public=excluded.is_public,
                             tempo_multiplier=excluded.tempo_multiplier,
                             pitch_offset=excluded.pitch_offset, looping=excluded.looping,
-                            block=excluded.block""")) {
+                            block=excluded.block, duration_ticks=excluded.duration_ticks""")) {
                     ps.setString(1,  song.getId().toString());
                     ps.setString(2,  song.getName());
                     ps.setString(3,  song.getAuthorUuid().toString());
@@ -254,6 +263,7 @@ public class Database {
                     ps.setInt   (12, song.getPitchOffset());
                     ps.setInt   (13, song.isLooping() ? 1 : 0);
                     ps.setString(14, song.getBlock());
+                    ps.setLong  (15, song.getDurationTicks());
                     ps.executeUpdate();
                 }
                 try (PreparedStatement ps = connection.prepareStatement(
@@ -324,6 +334,16 @@ public class Database {
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to delete song", e); return false;
         }
+    }
+
+    /** Every song id, private ones included (for /midi admin reimport all). */
+    public List<UUID> getAllSongIds() {
+        List<UUID> ids = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement("SELECT id FROM songs");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) ids.add(UUID.fromString(rs.getString(1)));
+        } catch (SQLException e) { plugin.getLogger().log(Level.SEVERE, "Failed to list songs", e); }
+        return ids;
     }
 
     /** Who imported the song a track belongs to, or null if the track doesn't exist. */
@@ -938,7 +958,7 @@ public class Database {
     private Song songFromRow(ResultSet rs) throws SQLException {
         String block = "MUSIC_DISC_CAT";
         try { block = rs.getString("block"); if (block == null) block = "MUSIC_DISC_CAT"; } catch (SQLException ignored) {}
-        return new Song(
+        Song song = new Song(
                 UUID.fromString(rs.getString("id")),
                 rs.getString("name"),
                 UUID.fromString(rs.getString("author_uuid")),
@@ -954,6 +974,8 @@ public class Database {
                 rs.getInt   ("looping") == 1,
                 block
         );
+        try { song.setStoredDurationTicks(rs.getLong("duration_ticks")); } catch (SQLException ignored) {}
+        return song;
     }
 
     private Playlist playlistFromRow(ResultSet rs) throws SQLException {

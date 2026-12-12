@@ -30,9 +30,6 @@ public class Note {
     public int   getPitch()    { return pitch; }
     public float getVelocity() { return velocity; }
 
-    public void setTick(long tick)        { this.tick     = tick; }
-    public void setPitch(int pitch)       { this.pitch    = clampPitch(pitch); }
-    public void setVelocity(float v)      { this.velocity = clamp01(v); }
 
 
     // ── static helpers ───────────────────────────────────────────────────────
