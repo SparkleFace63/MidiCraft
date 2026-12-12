@@ -1,0 +1,32 @@
+# ─────────────────────────────────────────────
+#  MidiCraft Configuration
+# ─────────────────────────────────────────────
+
+# How far (in blocks) nearby broadcast reaches by default
+default-broadcast-radius: 16
+
+# Absolute maximum radius (players cannot exceed this)
+max-broadcast-radius: 64
+
+# Maximum songs each player may store (ignored for midicraft.admin)
+max-songs-per-player: 50
+
+# Sub-folder inside the plugin data folder where .mid files are placed for import
+midi-import-dir: midi
+
+# Maximum size in megabytes for submitted .mid files (via /midi suggest)
+max-submission-size-mb: 5
+
+# ── MIDI import safety limits ──────────────────────────────────────────────────
+# Reject any MIDI file that exceeds these limits.
+# These protect the server from malformed or malicious files.
+
+# Maximum number of tracks per imported MIDI file
+midi-max-tracks: 32
+
+# Maximum total notes across all tracks
+midi-max-notes: 100000
+
+# Maximum song duration in Minecraft ticks (1 tick = 50ms)
+# Default 36000 = 30 minutes
+midi-max-duration-ticks: 36000

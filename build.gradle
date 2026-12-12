@@ -1,0 +1,31 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version '9.6.1'
+}
+
+group = 'com.midicraft'
+version = '1.0.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+dependencies {
+    compileOnly 'io.papermc.paper:paper-api:26.3.build.273-stable'
+    implementation 'org.xerial:sqlite-jdbc:3.45.3.0'
+}
+
+shadowJar {
+    archiveClassifier.set('')
+    relocate 'org.sqlite', 'com.midicraft.lib.sqlite'
+    relocate 'org.xerial', 'com.midicraft.lib.xerial'
+}
+
+build.dependsOn shadowJar

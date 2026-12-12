@@ -1,0 +1,97 @@
+name: MidiCraft
+version: '1.0.0'
+main: com.midicraft.MidiCraft
+api-version: '26.3'
+description: MIDI song browser with playlists, radio, and submissions
+authors: [ SparkleFace63 ]
+
+commands:
+  midi:
+    description: MidiCraft main command
+    usage: /midi
+  song:
+    description: Show the currently playing song and progress
+    usage: /song
+  like:
+    description: Like or unlike the currently playing song
+    usage: /like
+
+permissions:
+
+  midicraft.browse:
+    description: Open the song/playlist browser
+    default: false
+
+  midicraft.search:
+    description: Search for songs and playlists
+    default: false
+
+  midicraft.play:
+    description: Play songs privately (only you hear them)
+    default: false
+
+  midicraft.broadcast:
+    description: Broadcast songs so nearby players hear them
+    default: false
+
+  midicraft.radio:
+    description: Use /midi play random (endless radio mode)
+    default: false
+
+  midicraft.stop:
+    description: Stop current playback
+    default: false
+
+  midicraft.like:
+    description: Like and unlike songs and playlists
+    default: false
+
+  midicraft.list:
+    description: List your songs and playlists
+    default: false
+
+  midicraft.info:
+    description: View details about a song
+    default: false
+
+  midicraft.suggest:
+    description: Submit a .mid URL for admin review, and manage your own submissions
+    default: false
+
+  midicraft.playlist.create:
+    description: Create playlists
+    default: false
+
+  midicraft.playlist.edit:
+    description: Add and remove songs from your playlists, change playlist icon
+    default: false
+
+  midicraft.playlist.play:
+    description: Shuffle-play a playlist
+    default: false
+
+  midicraft.delete.own:
+    description: Delete your own songs
+    default: false
+
+  midicraft.tracks.own:
+    description: Open the track editor for your own songs
+    default: false
+
+  midicraft.admin:
+    description: >
+      Full admin access: import, review submissions, delete/rename/edit any song,
+      setauthor, setblock, setradius, sustained toggle, play-for-player selector.
+    default: false
+
+  midicraft.compose:
+    description: >
+      Use the MidiCraft client mod piano roll to create new songs and submit them
+      for admin review. Requires the client mod to be installed.
+    default: false
+
+  midicraft.edit:
+    description: >
+      Use the MidiCraft client mod to edit existing approved songs.
+      Requires the client mod to be installed and midicraft.compose.
+    default: false
