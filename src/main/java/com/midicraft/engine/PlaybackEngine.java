@@ -105,7 +105,7 @@ public class PlaybackEngine {
     }
 
     // ── Sustained mode ────────────────────────────────────────────────────────
-
+    //This thing sucks
     public boolean isSustainedMode() { return sustainedMode; }
 
     public boolean toggleSustained() {
